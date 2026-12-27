@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 interface Props {
@@ -11,16 +11,19 @@ const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabi
 
 export function Modal({ title, onClose, children }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+  // Read during the first render: by the time effects run, an autoFocus field already has focus
+  const [previousFocus] = useState(() => document.activeElement as HTMLElement | null);
   const titleId = useId();
 
-  // Save previous focus and move focus into modal on mount; restore on unmount
+  // Move focus into the modal on mount (unless a field already took it); restore on unmount
   useEffect(() => {
-    previousFocusRef.current = document.activeElement as HTMLElement;
-    const first = panelRef.current?.querySelector<HTMLElement>(FOCUSABLE);
-    first?.focus();
-    return () => { previousFocusRef.current?.focus(); };
-  }, []);
+    const panel = panelRef.current;
+    if (panel && !panel.contains(document.activeElement)) {
+      const field = panel.querySelector<HTMLElement>('input, select, textarea');
+      (field ?? panel.querySelector<HTMLElement>(FOCUSABLE))?.focus();
+    }
+    return () => { previousFocus?.focus(); };
+  }, [previousFocus]);
 
   // Escape to close + focus trap
   useEffect(() => {
@@ -53,7 +56,7 @@ export function Modal({ title, onClose, children }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-md"
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <h2 id={titleId} className="text-base font-semibold text-gray-900">{title}</h2>

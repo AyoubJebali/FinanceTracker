@@ -1,16 +1,19 @@
-import { useRef, useState } from 'react';
-import { Plus, Pencil, Trash2, Upload, Download, CheckCircle2, AlertCircle, Globe, Tag, Database, Sparkles, Eye, EyeOff } from 'lucide-react';
+import { useState } from 'react';
+import { Plus, Pencil, Trash2, Download, Globe, Tag, Database, LogOut } from 'lucide-react';
 import { useStore } from '../store/useStore';
-import { useApiKey } from '../hooks/useApiKey';
+import { useAuth } from '../contexts/AuthContext';
+import { ImportButton } from '../components/transactions/ImportButton';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { SUPPORTED_ICONS } from '../components/ui/categoryIcons';
+import { TRANSFER_ID } from '../lib/defaultCategories';
+import { FIXED_IDS, NOT_COUNTED_IDS } from '../lib/spending';
 import { CURRENCIES } from '../lib/currencies';
-import { MAX_IMPORT_BYTES, parseTransactionImport } from '../lib/transactionImport';
 import type { Category } from '../types';
 
-const PROTECTED_IDS = new Set(['cat-income', 'cat-savings']);
+const AI_KEY = 'ft-claude-api-key';
+const PROTECTED_IDS = new Set(['cat-income', 'cat-savings', TRANSFER_ID]);
 
 const PRESET_COLORS = [
   '#6366f1', '#22c55e', '#f59e0b', '#0ea5e9', '#f97316',
@@ -130,30 +133,16 @@ export function SettingsPage() {
   const {
     categories, transactions, currency,
     addCategory, updateCategory, deleteCategory,
-    setCurrency, importTransactions,
+    setCurrency,
   } = useStore();
+  const { user, configured, signOut } = useAuth();
 
   const [editingCat, setEditingCat]   = useState<Category | null>(null);
   const [addingCat, setAddingCat]     = useState(false);
   const [deletingCat, setDeletingCat] = useState<Category | null>(null);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
-  const { get: getKey, set: saveKey } = useApiKey();
-  const [keyInput, setKeyInput]   = useState(() => getKey());
-  const [keyVisible, setKeyVisible] = useState(false);
-  const [keySaved, setKeySaved]   = useState(() => !!getKey());
-
-  function handleSaveKey() {
-    saveKey(keyInput);
-    setKeySaved(!!keyInput.trim());
-  }
-  function handleRemoveKey() {
-    saveKey('');
-    setKeyInput('');
-    setKeySaved(false);
-  }
+  // The AI features are gone, but a key saved for them may still be in this browser
+  const [hasAiKey, setHasAiKey] = useState(() => localStorage.getItem(AI_KEY) !== null);
 
   function handleExport() {
     const data = JSON.stringify(transactions, null, 2);
@@ -164,31 +153,6 @@ export function SettingsPage() {
     a.download = `finance-tracker-transactions-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  }
-
-  function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = '';
-    if (file.size > MAX_IMPORT_BYTES) {
-      setImportMsg({ ok: false, text: 'File is too large (max 2 MB).' });
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        const parsed: unknown = JSON.parse(ev.target?.result as string);
-        const incoming = parseTransactionImport(parsed);
-        const existingIds = new Set(transactions.map((t) => t.id));
-        const newCount = incoming.filter((t) => !existingIds.has(t.id)).length;
-        importTransactions(incoming);
-        setImportMsg({ ok: true, text: `Imported ${newCount} new transaction${newCount === 1 ? '' : 's'}.` });
-      } catch (err) {
-        setImportMsg({ ok: false, text: (err as Error).message });
-      }
-    };
-    reader.readAsText(file);
   }
 
   function txCountForCategory(catId: string) {
@@ -226,64 +190,6 @@ export function SettingsPage() {
         </select>
       </div>
 
-      {/* AI Insights */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-5">
-        <div className="flex items-center gap-2.5 mb-1">
-          <div className="w-8 h-8 bg-indigo-50 rounded-xl flex items-center justify-center">
-            <Sparkles size={15} className="text-indigo-600" />
-          </div>
-          <h2 className="text-sm font-bold text-gray-900">AI Insights</h2>
-        </div>
-        <p className="text-xs text-gray-400 mb-4 ml-10.5">
-          Add your Claude API key to unlock AI-powered spending analysis on the Dashboard.
-          Your key is stored only in this browser and never sent to our servers.
-        </p>
-
-        <div className="flex items-center gap-2 mb-3">
-          <div className="relative flex-1">
-            <input
-              type={keyVisible ? 'text' : 'password'}
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSaveKey()}
-              placeholder="sk-ant-..."
-              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400 transition-colors bg-gray-50/50 pr-10"
-            />
-            <button
-              type="button"
-              onClick={() => setKeyVisible((v) => !v)}
-              aria-label={keyVisible ? 'Hide API key' : 'Show API key'}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
-            >
-              {keyVisible ? <EyeOff size={15} /> : <Eye size={15} />}
-            </button>
-          </div>
-          <Button onClick={handleSaveKey}>Save</Button>
-          {keySaved && (
-            <Button variant="secondary" onClick={handleRemoveKey}>Remove</Button>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between">
-          <span className={`text-xs flex items-center gap-1.5 ${keySaved ? 'text-emerald-600' : 'text-gray-400'}`}>
-            {keySaved
-              ? <><CheckCircle2 size={12} /> Key saved</>
-              : <><AlertCircle size={12} /> No key saved</>}
-          </span>
-          <div className="flex flex-col items-end gap-0.5">
-            <a
-              href="https://console.anthropic.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs text-indigo-500 hover:text-indigo-700 font-medium"
-            >
-              Get a free API key →
-            </a>
-            <span className="text-xs text-gray-400">Enter <code className="font-mono">demo</code> to test without a key</span>
-          </div>
-        </div>
-      </div>
-
       {/* Categories */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-5">
         <div className="flex items-center justify-between mb-4">
@@ -310,15 +216,19 @@ export function SettingsPage() {
                 >
                   <CategoryIcon iconName={cat.icon} color={cat.color} size={14} />
                 </div>
-                <span className="flex-1 text-sm font-medium text-gray-700">{cat.name}</span>
+                <span className="flex-1 text-sm font-medium text-gray-700">
+                  {cat.name}
+                  {FIXED_IDS.has(cat.id) && <span className="ml-2 text-xs font-normal text-gray-500">fixed cost</span>}
+                  {NOT_COUNTED_IDS.has(cat.id) && <span className="ml-2 text-xs font-normal text-gray-500">not counted as spending</span>}
+                </span>
                 <span className="text-xs text-gray-300 mr-2">
-                  {txCount} tx
+                  {txCount}
                 </span>
 
                 <button
                   onClick={() => setEditingCat(cat)}
-                  className="p-1.5 rounded-lg text-gray-300 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
-                  title="Edit"
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                  aria-label={`Edit ${cat.name}`}
                 >
                   <Pencil size={13} />
                 </button>
@@ -329,9 +239,10 @@ export function SettingsPage() {
                   className={`p-1.5 rounded-lg transition-colors ${
                     isProtected
                       ? 'text-gray-100 cursor-not-allowed'
-                      : 'text-gray-300 hover:text-rose-600 hover:bg-rose-50 cursor-pointer'
+                      : 'text-gray-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer'
                   }`}
-                  title={isProtected ? 'This category cannot be deleted' : 'Delete'}
+                  aria-label={`Delete ${cat.name}`}
+                  title={isProtected ? 'This category cannot be deleted' : undefined}
                 >
                   <Trash2 size={13} />
                 </button>
@@ -350,35 +261,29 @@ export function SettingsPage() {
           <h2 className="text-sm font-bold text-gray-900">Data</h2>
         </div>
         <p className="text-xs text-gray-400 mb-5 ml-10.5">
-          Export or restore your transaction history as JSON.
+          Save a copy of your transactions, or import a statement file.
         </p>
         <div className="flex items-center gap-3">
           <Button variant="secondary" onClick={handleExport}>
-            <Download size={14} /> Export transactions
+            <Download size={14} /> Export
           </Button>
-          <Button variant="secondary" onClick={() => { setImportMsg(null); fileInputRef.current?.click(); }}>
-            <Upload size={14} /> Import transactions
-          </Button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            onChange={handleImportFile}
-          />
+          <ImportButton />
         </div>
-
-        {importMsg && (
-          <div className={`flex items-center gap-2 mt-4 text-sm px-4 py-3 rounded-xl ${
-            importMsg.ok ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-100'
-          }`}>
-            {importMsg.ok
-              ? <CheckCircle2 size={15} className="shrink-0" />
-              : <AlertCircle size={15} className="shrink-0" />}
-            {importMsg.text}
-          </div>
-        )}
       </div>
+
+      {hasAiKey && (
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mt-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-gray-600">Your Claude API key is still saved in this browser, but nothing uses it now.</p>
+          <Button variant="secondary" onClick={() => { localStorage.removeItem(AI_KEY); setHasAiKey(false); }}>Remove key</Button>
+        </div>
+      )}
+
+      {configured && user && (
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mt-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-gray-600 truncate">{user.email}</p>
+          <Button variant="secondary" onClick={() => void signOut()}><LogOut size={14} /> Sign out</Button>
+        </div>
+      )}
 
       {addingCat && (
         <Modal title="Add category" onClose={() => setAddingCat(false)}>
@@ -408,7 +313,7 @@ export function SettingsPage() {
             <p className="text-sm text-amber-600 mb-4">
               {txCountForCategory(deletingCat.id)} transaction
               {txCountForCategory(deletingCat.id) === 1 ? '' : 's'} use this category — they will
-              show as uncategorised after deletion.
+              show as uncategorized after deletion.
             </p>
           )}
           {txCountForCategory(deletingCat.id) === 0 && (
