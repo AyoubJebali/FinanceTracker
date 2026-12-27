@@ -1,32 +1,19 @@
 # FinanceTracker
 
-A personal finance tracker — track income, expenses, budgets, and savings goals.
+A personal finance tracker — see what came in, what went out, and where it went.
 
-By default, all data is stored in your browser's `localStorage` and nothing leaves your device. Two optional features send data off the device: **Supabase sync** (requires sign-in and your Supabase project) and **AI Insights** (sends a spending summary to the Anthropic API when you add your own API key).
+By default, all data is stored in your browser's `localStorage` and nothing leaves your device. The optional **Supabase sync** (requires sign-in and your Supabase project) sends data off the device.
 
 ---
 
 ## Features
 
-- **Dashboard** — monthly summary (income, expenses, net savings), spending donut chart, budget-vs-actual bar chart, overspend alerts, recent transactions, a calendar heatmap, and on-demand AI Insights
-- **Transactions** — full list with filters (month, type, category), sortable columns, and inline add/edit/delete
-- **Budgets** — per-category monthly limits with live progress bars and overspend detection
-- **Savings Goals** — track progress toward goals; contributions automatically create expense transactions for a complete ledger
-- **Trends** — multi-chart analysis of spending and savings over time
-- **Adviser** — streamed allocation and savings advice based on your risk profile and spending (uses the Anthropic API; see [AI features](#ai-features))
-- **Settings** — manage categories (name, color, icon), change currency, export/import data as JSON, and store your API key
-- **Recurring transactions** — mark any transaction as recurring; a child is auto-generated each month on app load
-
----
-
-## AI Features
-
-AI Insights (Dashboard) and the Adviser page call the Anthropic API directly from your browser, using `claude-haiku-4-5-20251001`. Your API key is stored only in `localStorage` (key `ft-claude-api-key`) and is set in **Settings**.
-
-- Enter your own Anthropic API key to get live responses.
-- Enter the literal value `demo` as the key to see mock streamed output without any network call or cost.
-
----
+- **Home** — flexible spending day by day against earlier months, which categories went up or down, and what small purchases add up to
+- **Transactions** — search, filter, add, edit and delete; import a JSON statement file; reset the current month
+- **Budgets** — a monthly limit per category, with one click to reuse earlier limits
+- **Settings** — currency, categories, and JSON export/import
+- **Repeating transactions** — mark any transaction as monthly and it is added automatically
+- Works on phones and desktops
 
 ---
 
@@ -39,7 +26,6 @@ AI Insights (Dashboard) and the Adviser page call the Anthropic API directly fro
 | Build | Vite 8 |
 | Routing | React Router v7 |
 | State | Zustand 5 (persisted to `localStorage`) |
-| Charts | Recharts 3 |
 | Styling | Tailwind CSS v4 (CSS-first, no config file) |
 | Icons | Lucide React |
 | Dates | date-fns 4 |

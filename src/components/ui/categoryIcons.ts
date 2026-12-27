@@ -4,6 +4,7 @@ import {
   Heart, TrendingUp, MoreHorizontal, PiggyBank,
   CreditCard, Coffee, BookOpen, Music, Briefcase,
   Gift, Plane, Dumbbell, ShoppingBag, Baby,
+  Users, Banknote, ArrowLeftRight,
   type LucideProps,
 } from 'lucide-react';
 
@@ -12,6 +13,7 @@ export const ICON_MAP: Record<string, ComponentType<LucideProps>> = {
   Heart, TrendingUp, MoreHorizontal, PiggyBank,
   CreditCard, Coffee, BookOpen, Music, Briefcase,
   Gift, Plane, Dumbbell, ShoppingBag, Baby,
+  Users, Banknote, ArrowLeftRight,
 };
 
 export const SUPPORTED_ICONS = Object.keys(ICON_MAP);

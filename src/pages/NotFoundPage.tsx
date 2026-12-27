@@ -12,7 +12,7 @@ export function NotFoundPage() {
         to="/"
         className="bg-indigo-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-indigo-700 transition-colors"
       >
-        Go to Dashboard
+        Go to Home
       </Link>
     </div>
   );

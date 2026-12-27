@@ -24,9 +24,9 @@ export function AppLayout() {
   }, []);
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="md:flex min-h-screen bg-slate-50">
       <Sidebar />
-      <div className="flex-1 flex flex-col overflow-auto">
+      <div className="flex-1 min-w-0 flex flex-col">
         {showQuotaBanner && (
           <div className="flex items-center gap-3 bg-amber-50 border-b border-amber-200 px-6 py-3">
             <AlertTriangle size={15} className="text-amber-500 shrink-0" />
@@ -56,7 +56,7 @@ export function AppLayout() {
             </button>
           </div>
         )}
-        <main className="flex-1 p-8">
+        <main className="flex-1 px-4 pt-5 pb-28 md:p-8">
           <Outlet />
         </main>
       </div>

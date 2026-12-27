@@ -6,10 +6,7 @@ import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { TransactionsPage } from './pages/TransactionsPage';
 import { BudgetsPage } from './pages/BudgetsPage';
-import { GoalsPage } from './pages/GoalsPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { TrendsPage } from './pages/TrendsPage';
-import { AdviserPage } from './pages/AdviserPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 export default function App() {
@@ -23,9 +20,6 @@ export default function App() {
               <Route index element={<DashboardPage />} />
               <Route path="transactions" element={<TransactionsPage />} />
               <Route path="budgets" element={<BudgetsPage />} />
-              <Route path="goals" element={<GoalsPage />} />
-              <Route path="trends" element={<TrendsPage />} />
-              <Route path="adviser" element={<AdviserPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>

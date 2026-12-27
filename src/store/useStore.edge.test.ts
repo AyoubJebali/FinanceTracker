@@ -26,7 +26,7 @@ beforeEach(reset)
 describe('seedRecurringTransactions — day clamping', () => {
   it('clamps day 31 to the last day of a 30-day month (e.g. April)', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-04-15')) // April has 30 days
+    vi.setSystemTime(new Date('2026-04-15T12:00:00Z')) // April has 30 days
 
     useStore.setState({
       transactions: [
@@ -56,7 +56,7 @@ describe('seedRecurringTransactions — day clamping', () => {
 
   it('clamps day 30 to 28 for a non-leap February', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2025-02-10')) // 2025 is not a leap year
+    vi.setSystemTime(new Date('2025-02-10T12:00:00Z')) // 2025 is not a leap year
 
     useStore.setState({
       transactions: [
@@ -86,7 +86,7 @@ describe('seedRecurringTransactions — day clamping', () => {
 
   it('clamps day 29 to 29 for a leap-year February (2024)', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2024-02-10')) // 2024 is a leap year
+    vi.setSystemTime(new Date('2024-02-10T12:00:00Z')) // 2024 is a leap year
 
     useStore.setState({
       transactions: [
@@ -116,7 +116,7 @@ describe('seedRecurringTransactions — day clamping', () => {
 
   it('uses recurringDayOfMonth override instead of the seed date day', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-05-01'))
+    vi.setSystemTime(new Date('2026-05-01T12:00:00Z'))
 
     useStore.setState({
       transactions: [
@@ -146,7 +146,7 @@ describe('seedRecurringTransactions — day clamping', () => {
 
   it('falls back to the seed date day when recurringDayOfMonth is absent', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-06-01'))
+    vi.setSystemTime(new Date('2026-06-01T12:00:00Z'))
 
     useStore.setState({
       transactions: [
@@ -176,7 +176,7 @@ describe('seedRecurringTransactions — day clamping', () => {
 
   it('generates children for multiple independent seeds in a single call', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-05-01'))
+    vi.setSystemTime(new Date('2026-05-01T12:00:00Z'))
 
     useStore.setState({
       transactions: [
@@ -217,7 +217,7 @@ describe('seedRecurringTransactions — day clamping', () => {
 
   it('child transaction inherits type and categoryId from the seed', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-05-01'))
+    vi.setSystemTime(new Date('2026-05-01T12:00:00Z'))
 
     useStore.setState({
       transactions: [
@@ -249,7 +249,7 @@ describe('seedRecurringTransactions — day clamping', () => {
 
   it('does not treat a recurring child as a seed (children are skipped)', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-06-01'))
+    vi.setSystemTime(new Date('2026-06-01T12:00:00Z'))
 
     useStore.setState({
       transactions: [

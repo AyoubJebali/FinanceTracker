@@ -40,6 +40,38 @@ describe('addTransaction', () => {
   })
 })
 
+describe('resetMonth', () => {
+  const tx = (id: string, date: string, extra = {}) => ({
+    id, date, amount: 10, type: 'expense' as const, categoryId: 'cat-other', isRecurring: false, ...extra,
+  })
+
+  it('deletes only the transactions of the given month', () => {
+    useStore.setState({ transactions: [
+      tx('nov', '2026-11-30'), tx('first', '2026-12-01'), tx('last', '2026-12-31'),
+      tx('jan', '2027-01-01'), tx('last-year', '2025-12-15'),
+    ] })
+    useStore.getState().resetMonth('2026-12')
+    expect(useStore.getState().transactions.map((t) => t.id)).toEqual(['nov', 'jan', 'last-year'])
+  })
+
+  it('keeps the recurring original from an earlier month', () => {
+    useStore.setState({ transactions: [
+      tx('copy', '2026-12-02', { recurringParentId: 'rent' }), tx('rent', '2026-11-02', { isRecurring: true }),
+    ] })
+    useStore.getState().resetMonth('2026-12')
+    expect(useStore.getState().transactions.map((t) => t.id)).toEqual(['rent'])
+  })
+
+  it('removes only the goal contributions linked to deleted transactions', () => {
+    useStore.getState().addGoal({ name: 'Trip', targetAmount: 500 })
+    const goalId = useStore.getState().goals[0].id
+    useStore.getState().contributeToGoal(goalId, 50, '2026-11-10')
+    useStore.getState().contributeToGoal(goalId, 70, '2026-12-10')
+    useStore.getState().resetMonth('2026-12')
+    expect(useStore.getState().goals[0].contributions.map((c) => c.amount)).toEqual([50])
+  })
+})
+
 describe('updateTransaction', () => {
   it('updates only the matching transaction', () => {
     useStore.getState().addTransaction({ type: 'expense', amount: 100, date: '2026-05-01', categoryId: 'cat-rent', isRecurring: false })
@@ -240,7 +272,7 @@ describe('setCurrency', () => {
 describe('seedRecurringTransactions', () => {
   it('generates a child transaction for the current month from a seed', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-05-27'))
+    vi.setSystemTime(new Date('2026-05-27T12:00:00Z'))
 
     useStore.setState({
       transactions: [
@@ -271,7 +303,7 @@ describe('seedRecurringTransactions', () => {
 
   it('does not generate a duplicate child if one already exists for this month', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-05-27'))
+    vi.setSystemTime(new Date('2026-05-27T12:00:00Z'))
 
     useStore.setState({
       transactions: [
@@ -309,7 +341,7 @@ describe('seedRecurringTransactions', () => {
 
   it('skips seed when its date is already the current month', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-05-27'))
+    vi.setSystemTime(new Date('2026-05-27T12:00:00Z'))
 
     useStore.setState({
       transactions: [
@@ -335,7 +367,7 @@ describe('seedRecurringTransactions', () => {
 
   it('skips seed when current month is past the recurringEndDate', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2027-01-15'))
+    vi.setSystemTime(new Date('2027-01-15T12:00:00Z'))
 
     useStore.setState({
       transactions: [
@@ -362,7 +394,7 @@ describe('seedRecurringTransactions', () => {
 
   it('still seeds on the end month itself', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-12-15'))
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'))
 
     useStore.setState({
       transactions: [
@@ -391,7 +423,7 @@ describe('seedRecurringTransactions', () => {
 
   it('seeds normally when no recurringEndDate is set', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2030-06-01'))
+    vi.setSystemTime(new Date('2030-06-01T12:00:00Z'))
 
     useStore.setState({
       transactions: [

@@ -39,3 +39,6 @@ Thumbs.db
 .claude/settings.local.json
 .lavish/
 .playwright-mcp/
+
+# Personal transaction data
+backups/

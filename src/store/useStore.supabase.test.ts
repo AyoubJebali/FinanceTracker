@@ -179,6 +179,27 @@ describe('deleteTransaction — Supabase write failure', () => {
 });
 
 // ---------------------------------------------------------------------------
+// resetMonth — Supabase write failure
+// ---------------------------------------------------------------------------
+
+describe('resetMonth — Supabase write failure', () => {
+  it('clears the month locally, marks the ids as unsynced and reports the error', async () => {
+    useStore.getState().addTransaction({
+      type: 'expense', amount: 50, date: '2026-10-01', categoryId: 'cat-food', isRecurring: false,
+    });
+    const id = useStore.getState().transactions[0].id;
+
+    withUser();
+    useStore.getState().resetMonth('2026-10');
+    await flush();
+
+    expect(useStore.getState().transactions).toHaveLength(0);
+    expect(useStore.getState().unsyncedIds).toContain(id);
+    expect(useStore.getState().syncError).not.toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // addCategory — Supabase write failure
 // ---------------------------------------------------------------------------
 

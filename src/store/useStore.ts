@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { nanoid } from 'nanoid';
 import type { Transaction, Category, Budget, SavingsGoal } from '../types';
-import { DEFAULT_CATEGORIES } from '../lib/defaultCategories';
+import { DEFAULT_CATEGORIES, missingNewCategories } from '../lib/defaultCategories';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { fetchAllData, seedNewUser, fromTx, fromCat, fromBudget, fromGoal } from '../lib/supabaseData';
 
@@ -26,6 +26,7 @@ const safeLocalStorage = {
 };
 
 const SAVINGS_CATEGORY_ID = 'cat-savings';
+const ID_BATCH_SIZE = 100;
 
 // Bumped on every sign-in attempt and on sign-out, so a slow load for a previous session can't overwrite the current one
 let sessionGen = 0;
@@ -51,6 +52,8 @@ interface StoreState {
   addTransaction: (t: Omit<Transaction, 'id'>) => void;
   updateTransaction: (id: string, t: Partial<Omit<Transaction, 'id'>>) => void;
   deleteTransaction: (id: string) => void;
+  /** Deletes every transaction dated in `month` (YYYY-MM). */
+  resetMonth: (month: string) => void;
 
   addCategory: (c: Omit<Category, 'id'>) => void;
   updateCategory: (id: string, c: Partial<Omit<Category, 'id'>>) => void;
@@ -65,7 +68,10 @@ interface StoreState {
   deleteGoal: (goalId: string, opts: { cancelTransactions: boolean; moveToGoalId?: string }) => void;
 
   seedRecurringTransactions: () => void;
-  importTransactions: (incoming: Transaction[]) => void;
+  /** Adds transactions whose id isn't known yet and returns how many were added. */
+  importTransactions: (incoming: Transaction[]) => number;
+  /** Moves existing transactions to another category. */
+  recategorize: (changes: { id: string; categoryId: string }[]) => void;
 
   setCurrency: (code: string) => void;
 }
@@ -127,10 +133,14 @@ export const useStore = create<StoreState>()(
               currency: seeded.currency,
             });
           } else {
+            const added = missingNewCategories(data.categories);
+            if (added.length > 0)
+              void syncWrite(set, added.map((c) => c.id), 'new categories', () =>
+                supabase.from('categories').insert(added.map((c) => fromCat(c, userId))));
             set({
               userId,
               transactions: data.transactions,
-              categories: data.categories,
+              categories: [...data.categories, ...added],
               budgets: data.budgets,
               goals: data.goals,
               currency: data.currency,
@@ -208,6 +218,46 @@ export const useStore = create<StoreState>()(
             const cleanup = await supabase.from('goal_contributions').delete().eq('transaction_id', id);
             if (cleanup.error) return cleanup;
             return supabase.from('transactions').delete().eq('id', id).eq('user_id', userId);
+          });
+        }
+      },
+
+      resetMonth: (month) => {
+        const { userId, transactions, goals } = get();
+        const inMonth = new Set(
+          transactions.filter((tx) => tx.date.startsWith(`${month}-`)).map((tx) => tx.id)
+        );
+        if (inMonth.size === 0) return;
+        const linkedIds = goals
+          .flatMap((g) => g.contributions.map((c) => c.transactionId))
+          .filter((id): id is string => !!id && inMonth.has(id));
+
+        set((s) => ({
+          // Children of a deleted recurring transaction go too, matching the DB cascade
+          transactions: s.transactions.filter(
+            (tx) => !inMonth.has(tx.id) && !(tx.recurringParentId && inMonth.has(tx.recurringParentId))
+          ),
+          goals: s.goals.map((g) => ({
+            ...g,
+            contributions: g.contributions.filter((c) => !c.transactionId || !inMonth.has(c.transactionId)),
+          })),
+        }));
+
+        if (userId) {
+          const ids = [...inMonth];
+          void syncWrite(set, ids, 'month reset', async () => {
+            // Ids are sent in the request URL, so work in batches to keep it short
+            for (let i = 0; i < linkedIds.length; i += ID_BATCH_SIZE) {
+              const res = await supabase.from('goal_contributions').delete()
+                .in('transaction_id', linkedIds.slice(i, i + ID_BATCH_SIZE));
+              if (res.error) return res;
+            }
+            for (let i = 0; i < ids.length; i += ID_BATCH_SIZE) {
+              const res = await supabase.from('transactions').delete()
+                .in('id', ids.slice(i, i + ID_BATCH_SIZE)).eq('user_id', userId);
+              if (res.error) return res;
+            }
+            return { error: null };
           });
         }
       },
@@ -371,8 +421,8 @@ export const useStore = create<StoreState>()(
         const { userId } = get();
         set((s) => {
           const now = new Date();
-          const currentYear = now.getUTCFullYear();
-          const currentMonth = now.getUTCMonth();
+          const currentYear = now.getFullYear();
+          const currentMonth = now.getMonth();
 
           const seeds = s.transactions.filter((t) => t.isRecurring && !t.recurringParentId);
           const newTransactions: Transaction[] = [];
@@ -384,7 +434,8 @@ export const useStore = create<StoreState>()(
             }
 
             const [seedYear, seedMonth] = seed.date.split('-').map(Number);
-            if (seedYear === currentYear && seedMonth - 1 === currentMonth) continue;
+            // Already there this month, or hasn't started yet
+            if (seedYear * 12 + seedMonth - 1 >= currentYear * 12 + currentMonth) continue;
 
             const alreadySeeded = s.transactions.some((t) => {
               if (t.recurringParentId !== seed.id) return false;
@@ -397,6 +448,7 @@ export const useStore = create<StoreState>()(
             const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
             const safeDay = Math.min(day, daysInMonth);
             const date = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+            if (seed.recurringEndDate && date > seed.recurringEndDate) continue;
 
             newTransactions.push({
               id: nanoid(), type: seed.type, amount: seed.amount, date,
@@ -416,16 +468,43 @@ export const useStore = create<StoreState>()(
       },
 
       importTransactions: (incoming) => {
-        const { userId } = get();
-        set((s) => {
-          const existingIds = new Set(s.transactions.map((t) => t.id));
-          const fresh = incoming.filter((t) => !existingIds.has(t.id));
-          if (fresh.length === 0) return s;
-          if (userId)
-            void syncWrite(set, fresh.map((t) => t.id), 'imported transactions', () =>
-              supabase.from('transactions').insert(fresh.map((t) => fromTx(t, userId))));
-          return { transactions: [...fresh, ...s.transactions] };
-        });
+        const { userId, transactions } = get();
+        const seen = new Set(transactions.map((t) => t.id));
+        // Also skips ids repeated inside the file itself
+        const fresh = incoming.filter((t) => !seen.has(t.id) && seen.add(t.id));
+        if (fresh.length === 0) return 0;
+        set((s) => ({ transactions: [...fresh, ...s.transactions] }));
+        if (userId)
+          void syncWrite(set, fresh.map((t) => t.id), 'imported transactions', () =>
+            supabase.from('transactions').insert(fresh.map((t) => fromTx(t, userId))));
+        return fresh.length;
+      },
+
+      recategorize: (changes) => {
+        const { userId, transactions } = get();
+        const target = new Map(changes.map((c) => [c.id, c.categoryId]));
+        const byCategory = new Map<string, string[]>();
+        for (const tx of transactions) {
+          const categoryId = target.get(tx.id);
+          if (categoryId && categoryId !== tx.categoryId)
+            byCategory.set(categoryId, [...(byCategory.get(categoryId) ?? []), tx.id]);
+        }
+        if (byCategory.size === 0) return;
+        set((s) => ({
+          transactions: s.transactions.map((tx) => ({ ...tx, categoryId: target.get(tx.id) ?? tx.categoryId })),
+        }));
+        if (userId) {
+          void syncWrite(set, [...byCategory.values()].flat(), 'category changes', async () => {
+            for (const [categoryId, ids] of byCategory) {
+              for (let i = 0; i < ids.length; i += ID_BATCH_SIZE) {
+                const res = await supabase.from('transactions').update({ category_id: categoryId })
+                  .in('id', ids.slice(i, i + ID_BATCH_SIZE)).eq('user_id', userId);
+                if (res.error) return res;
+              }
+            }
+            return { error: null };
+          });
+        }
       },
 
       setCurrency: (code) => {
@@ -438,7 +517,7 @@ export const useStore = create<StoreState>()(
     }),
     {
       name: 'finance-tracker-data',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => safeLocalStorage),
       // Don't persist auth state — managed by Supabase's own session storage
       partialize: (state) => ({
@@ -454,9 +533,11 @@ export const useStore = create<StoreState>()(
           const hasSavings = state.categories?.some((c: Category) => c.id === SAVINGS_CATEGORY_ID);
           if (!hasSavings) {
             const savingsCategory = DEFAULT_CATEGORIES.find((c) => c.id === SAVINGS_CATEGORY_ID)!;
-            return { ...state, categories: [...(state.categories ?? []), savingsCategory] };
+            state.categories = [...(state.categories ?? []), savingsCategory];
           }
         }
+        if (version < 3 && state.categories)
+          state.categories = [...state.categories, ...missingNewCategories(state.categories)];
         return state;
       },
     }
