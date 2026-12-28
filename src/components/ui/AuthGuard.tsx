@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
 export function AuthGuard() {
-  const { user, loading, configured } = useAuth();
+  const { user, loading, configured, recovering } = useAuth();
 
   // If Supabase isn't configured, let the app run in local-only mode
   if (!configured) return <Outlet />;
@@ -17,6 +17,9 @@ export function AuthGuard() {
   }
 
   if (!user) return <Navigate to="/auth" replace />;
+
+  // Supabase falls back to the home page if the reset address isn't on its allow list
+  if (recovering) return <Navigate to="/reset-password" replace />;
 
   return <Outlet />;
 }

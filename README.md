@@ -11,7 +11,7 @@ By default, all data is stored in your browser's `localStorage` and nothing leav
 - **Home** — flexible spending day by day against earlier months, which categories went up or down, and what small purchases add up to
 - **Transactions** — search, filter, add, edit and delete; import a JSON statement file; reset the current month
 - **Budgets** — a monthly limit per category, with one click to reuse earlier limits
-- **Settings** — currency, categories, and JSON export/import
+- **Settings** — currency, categories, and a full backup you can restore
 - **Repeating transactions** — mark any transaction as monthly and it is added automatically
 - Works on phones and desktops
 
@@ -66,6 +66,7 @@ Apply the SQL in `supabase/migrations/` to your project. See [docs/DATABASE_MIGR
 | `npm run lint` | Run ESLint across all TS/TSX files |
 | `npm run test` | Run the Vitest test suite once |
 | `npm run test:watch` | Run Vitest in watch mode |
+| `npm run test:e2e` | Run browser smoke and accessibility tests (first time: `npx playwright install chromium`) |
 | `npm run preview` | Serve the `dist/` build locally |
 
 ---

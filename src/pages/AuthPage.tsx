@@ -4,10 +4,10 @@ import { TrendingUp, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 
-type Mode = 'login' | 'signup';
+type Mode = 'login' | 'signup' | 'forgot';
 
 export function AuthPage() {
-  const { user, loading } = useAuth();
+  const { user, loading, recovering } = useAuth();
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -16,7 +16,7 @@ export function AuthPage() {
   const [emailSent, setEmailSent] = useState(false);
 
   if (loading) return <FullPageSpinner />;
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={recovering ? '/reset-password' : '/'} replace />;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -27,6 +27,12 @@ export function AuthPage() {
       if (mode === 'login') {
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) setError(err.message);
+      } else if (mode === 'forgot') {
+        const { error: err } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/reset-password`,
+        });
+        if (err) setError(err.message);
+        else setEmailSent(true);
       } else {
         const { error: err } = await supabase.auth.signUp({ email, password });
         if (err) setError(err.message);
@@ -41,14 +47,14 @@ export function AuthPage() {
     'w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400 transition-colors bg-gray-50/50';
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+    <main className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
         {/* Brand */}
         <div className="flex items-center justify-center gap-3 mb-8">
           <div className="w-10 h-10 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200">
             <TrendingUp size={20} className="text-white" />
           </div>
-          <span className="text-xl font-bold text-gray-900 tracking-tight">FinanceTracker</span>
+          <h1 className="text-xl font-bold text-gray-900 tracking-tight">FinanceTracker</h1>
         </div>
 
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8">
@@ -59,7 +65,10 @@ export function AuthPage() {
               </div>
               <h2 className="text-lg font-bold text-gray-900 mb-2">Check your email</h2>
               <p className="text-sm text-gray-500">
-                We sent a confirmation link to <strong>{email}</strong>. Click the link to activate your account.
+                {mode === 'forgot'
+                  // Doesn't confirm whether the account exists
+                  ? <>If <strong>{email}</strong> has an account, a link to reset the password is on its way.</>
+                  : <>We sent a confirmation link to <strong>{email}</strong>. Click the link to activate your account.</>}
               </p>
               <button
                 onClick={() => { setEmailSent(false); setMode('login'); }}
@@ -71,6 +80,12 @@ export function AuthPage() {
           ) : (
             <>
               {/* Mode tabs */}
+              {mode === 'forgot' ? (
+                <div className="mb-6">
+                  <h2 className="text-lg font-bold text-gray-900 mb-1">Reset your password</h2>
+                  <p className="text-sm text-gray-600">We'll email you a link to choose a new one.</p>
+                </div>
+              ) : (
               <div className="flex bg-gray-100 rounded-xl p-1 mb-6">
                 {(['login', 'signup'] as const).map((m) => (
                   <button
@@ -79,13 +94,14 @@ export function AuthPage() {
                     className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all cursor-pointer capitalize ${
                       mode === m
                         ? 'bg-white text-gray-900 shadow-sm'
-                        : 'text-gray-500 hover:text-gray-700'
+                        : 'text-gray-600 hover:text-gray-800'
                     }`}
                   >
                     {m === 'login' ? 'Log in' : 'Sign up'}
                   </button>
                 ))}
               </div>
+              )}
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
@@ -104,7 +120,7 @@ export function AuthPage() {
                   />
                 </div>
 
-                <div>
+                {mode !== 'forgot' && <div>
                   <label className="block text-xs font-semibold text-gray-600 mb-1.5" htmlFor="password">
                     Password
                   </label>
@@ -119,10 +135,10 @@ export function AuthPage() {
                     placeholder={mode === 'signup' ? 'At least 6 characters' : '••••••••'}
                     minLength={6}
                   />
-                </div>
+                </div>}
 
                 {error && (
-                  <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                  <p role="alert" className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
                     {error}
                   </p>
                 )}
@@ -133,18 +149,27 @@ export function AuthPage() {
                   className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl text-sm transition-colors cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {submitting && <Loader2 size={14} className="animate-spin" />}
-                  {mode === 'login' ? 'Log in' : 'Create account'}
+                  {mode === 'login' ? 'Log in' : mode === 'forgot' ? 'Send link' : 'Create account'}
                 </button>
+                {mode !== 'signup' && (
+                  <button
+                    type="button"
+                    onClick={() => { setMode(mode === 'login' ? 'forgot' : 'login'); setError(''); }}
+                    className="block mx-auto text-sm text-indigo-600 hover:text-indigo-800 font-medium cursor-pointer"
+                  >
+                    {mode === 'login' ? 'Forgot your password?' : 'Back to login'}
+                  </button>
+                )}
               </form>
             </>
           )}
         </div>
 
-        <p className="text-center text-xs text-gray-400 mt-6">
+        <p className="text-center text-xs text-gray-500 mt-6">
           Your data is synced securely with Supabase.
         </p>
       </div>
-    </div>
+    </main>
   );
 }
 

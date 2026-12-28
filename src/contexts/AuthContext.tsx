@@ -7,6 +7,9 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   configured: boolean;
+  /** True after opening a password reset link, until a new password is saved. */
+  recovering: boolean;
+  finishRecovery: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -15,6 +18,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(supabaseConfigured);
+  const [recovering, setRecovering] = useState(false);
   const initialize = useStore((s) => s.initialize);
   const resetForSignOut = useStore((s) => s.resetForSignOut);
 
@@ -28,7 +32,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       else setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
+      if (event === 'SIGNED_OUT') setRecovering(false);
       const u = session?.user ?? null;
       setUser(u);
       if (u) void initialize(u.id);
@@ -40,8 +46,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = async () => { await supabase.auth.signOut(); };
 
+  const finishRecovery = () => setRecovering(false);
+
   return (
-    <AuthContext.Provider value={{ user, loading, configured: supabaseConfigured, signOut }}>
+    <AuthContext.Provider value={{ user, loading, configured: supabaseConfigured, recovering, finishRecovery, signOut }}>
       {children}
     </AuthContext.Provider>
   );

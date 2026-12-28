@@ -71,6 +71,8 @@ describe('AuthGuard — local-only mode (Supabase not configured)', () => {
       loading: false,
       configured: false,
       signOut: vi.fn(),
+      recovering: false,
+      finishRecovery: vi.fn(),
     });
   });
 
@@ -98,6 +100,8 @@ describe('AuthGuard — Supabase configured, user signed out', () => {
       loading: false,
       configured: true,
       signOut: vi.fn(),
+      recovering: false,
+      finishRecovery: vi.fn(),
     });
   });
 
@@ -125,6 +129,8 @@ describe('AuthGuard — Supabase configured, loading', () => {
       loading: true,
       configured: true,
       signOut: vi.fn(),
+      recovering: false,
+      finishRecovery: vi.fn(),
     });
   });
 
@@ -152,6 +158,8 @@ describe('AuthGuard — Supabase configured, user signed in', () => {
       loading: false,
       configured: true,
       signOut: vi.fn(),
+      recovering: false,
+      finishRecovery: vi.fn(),
     });
   });
 

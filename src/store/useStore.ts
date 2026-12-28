@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { nanoid } from 'nanoid';
 import type { Transaction, Category, Budget, SavingsGoal } from '../types';
+import type { BackupData } from '../lib/backup';
 import { DEFAULT_CATEGORIES, missingNewCategories } from '../lib/defaultCategories';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { fetchAllData, seedNewUser, fromTx, fromCat, fromBudget, fromGoal } from '../lib/supabaseData';
@@ -74,6 +75,8 @@ interface StoreState {
   recategorize: (changes: { id: string; categoryId: string }[]) => void;
 
   setCurrency: (code: string) => void;
+  /** Replaces everything with the contents of a backup. */
+  restoreBackup: (data: BackupData) => void;
 }
 
 type SetFn = (fn: (s: StoreState) => Partial<StoreState>) => void;
@@ -505,6 +508,45 @@ export const useStore = create<StoreState>()(
             return { error: null };
           });
         }
+      },
+
+      restoreBackup: (data) => {
+        const { userId, transactions, categories, budgets, goals } = get();
+        const restored = { ...data, categories: [...data.categories, ...missingNewCategories(data.categories)] };
+        set(restored);
+        if (!userId) return;
+
+        // What the account has but the backup doesn't
+        const extra = (before: { id: string }[], after: { id: string }[]) => {
+          const keep = new Set(after.map((r) => r.id));
+          return before.filter((r) => !keep.has(r.id)).map((r) => r.id);
+        };
+        const removals = [
+          ['transactions', extra(transactions, restored.transactions)],
+          ['budgets', extra(budgets, restored.budgets)],
+          ['goals', extra(goals, restored.goals)],
+          ['categories', extra(categories, restored.categories)],
+        ] as const;
+        const ids = [...restored.transactions, ...restored.budgets, ...restored.goals].map((r) => r.id);
+
+        void syncWrite(set, ids, 'restored backup', async () => {
+          // Contributions have no stable id, so they are written again from scratch
+          for (let i = 0; i < goals.length; i += ID_BATCH_SIZE) {
+            const res = await supabase.from('goal_contributions').delete()
+              .in('goal_id', goals.slice(i, i + ID_BATCH_SIZE).map((g) => g.id));
+            if (res.error) return res;
+          }
+          // Write first and remove last: a failure halfway leaves too much in the account, never too little
+          await seedNewUser(userId, restored);
+          for (const [table, gone] of removals) {
+            for (let i = 0; i < gone.length; i += ID_BATCH_SIZE) {
+              const res = await supabase.from(table).delete()
+                .in('id', gone.slice(i, i + ID_BATCH_SIZE)).eq('user_id', userId);
+              if (res.error) return res;
+            }
+          }
+          return { error: null };
+        });
       },
 
       setCurrency: (code) => {

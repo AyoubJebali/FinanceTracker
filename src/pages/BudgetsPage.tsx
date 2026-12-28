@@ -117,7 +117,7 @@ function BudgetRow({ category, spent, limit, onSave }: {
               : `${fmt(spent)} spent, ${fmt(limit - spent)} left`}
           </p>
         </div>
-        <span className="text-sm text-gray-400" aria-hidden="true">{symbol}</span>
+        <span className="text-sm text-gray-500" aria-hidden="true">{symbol}</span>
         <input
           type="text"
           inputMode="decimal"

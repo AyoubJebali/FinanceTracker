@@ -42,3 +42,8 @@ Thumbs.db
 
 # Personal transaction data
 backups/
+Claude outputs/
+
+# Browser test output
+test-results/
+playwright-report/
