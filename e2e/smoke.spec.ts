@@ -62,6 +62,18 @@ test('adds, edits and deletes a transaction', async ({ page }) => {
   await expect(page.getByText('Nothing here yet')).toBeVisible()
 })
 
+test('shows only recurring payments', async ({ page }) => {
+  await importFile(page, 'statement.json', JSON.stringify(STATEMENT))
+  await page.getByRole('link', { name: 'Fixed costs' }).click()
+  await expect(page.getByLabel('Filter')).toHaveValue('recurring')
+  await expect(page.getByText('1 recurring payment · $500.00 in December')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Rent/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Corner Shop/ })).toHaveCount(0)
+
+  await page.getByLabel('Filter').selectOption('all')
+  await expect(page.getByText('5 transactions')).toBeVisible()
+})
+
 test('a backup restores everything', async ({ page }) => {
   await importFile(page, 'statement.json', JSON.stringify(STATEMENT))
   await goTo(page, 'Budgets')

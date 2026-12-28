@@ -14,6 +14,8 @@ const NOT_A_SHOP_IDS = new Set(['cat-cash', 'cat-friends']);
 export const isCounted = (tx: Transaction) => !NOT_COUNTED_IDS.has(tx.categoryId);
 export const isFixed = (tx: Transaction) =>
   FIXED_IDS.has(tx.categoryId) || tx.isRecurring || !!tx.recurringParentId;
+/** Bills you pay regularly: the same transactions that make up "Fixed costs" on Home. */
+export const isRecurringPayment = (tx: Transaction) => tx.type === 'expense' && isCounted(tx) && isFixed(tx);
 export const isFlexible = (tx: Transaction) => tx.type === 'expense' && isCounted(tx) && !isFixed(tx);
 
 const cents = (n: number) => Math.round(n * 100) / 100;

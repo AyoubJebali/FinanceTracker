@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getPace, getSmallPurchases, isCounted, isFixed, isFlexible } from './spending'
+import { getPace, getSmallPurchases, isCounted, isFixed, isFlexible, isRecurringPayment } from './spending'
 import type { Transaction } from '../types'
 
 let n = 0
@@ -19,6 +19,14 @@ describe('what counts', () => {
     expect(isFlexible(tx('2026-12-01', 5, 'cat-dining'))).toBe(true)
     expect(isFlexible(tx('2026-12-01', 5, 'cat-income', { type: 'income' }))).toBe(false)
   })
+})
+
+it('recurring payments are fixed costs, without income or money put aside', () => {
+  expect(isRecurringPayment(tx('2026-12-01', 5, 'cat-bills'))).toBe(true)
+  expect(isRecurringPayment(tx('2026-12-01', 5, 'cat-dining', { isRecurring: true }))).toBe(true)
+  expect(isRecurringPayment(tx('2026-12-01', 5, 'cat-dining'))).toBe(false)
+  expect(isRecurringPayment(tx('2026-12-01', 5, 'cat-income', { type: 'income', isRecurring: true }))).toBe(false)
+  expect(isRecurringPayment(tx('2026-12-01', 5, 'cat-transfer', { isRecurring: true }))).toBe(false)
 })
 
 describe('getPace', () => {
