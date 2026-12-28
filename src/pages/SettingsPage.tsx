@@ -9,6 +9,7 @@ import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { SUPPORTED_ICONS } from '../components/ui/categoryIcons';
 import { TRANSFER_ID } from '../lib/defaultCategories';
 import { FIXED_IDS, NOT_COUNTED_IDS } from '../lib/spending';
+import { createBackup } from '../lib/backup';
 import { CURRENCIES } from '../lib/currencies';
 import type { Category } from '../types';
 
@@ -49,8 +50,9 @@ function CategoryForm({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div>
-        <label className={labelClass}>Name</label>
+        <label htmlFor="category-name" className={labelClass}>Name</label>
         <input
+          id="category-name"
           className={inputClass}
           type="text"
           placeholder="e.g. Subscriptions"
@@ -62,12 +64,14 @@ function CategoryForm({
       </div>
 
       <div>
-        <label className={labelClass}>Color</label>
+        <span className={labelClass}>Color</span>
         <div className="flex items-center gap-2 flex-wrap">
           {PRESET_COLORS.map((c) => (
             <button
               key={c}
               type="button"
+              aria-label={`Color ${c}`}
+              aria-pressed={color === c}
               onClick={() => setColor(c)}
               className={`w-6 h-6 rounded-full transition-transform cursor-pointer ${
                 color === c ? 'ring-2 ring-offset-2 ring-gray-400 scale-110' : 'hover:scale-105'
@@ -80,18 +84,20 @@ function CategoryForm({
             value={color}
             onChange={(e) => setColor(e.target.value)}
             className="w-7 h-7 rounded-lg cursor-pointer border border-gray-200"
-            title="Custom color"
+            aria-label="Custom color"
           />
         </div>
       </div>
 
       <div>
-        <label className={labelClass}>Icon</label>
+        <span className={labelClass}>Icon</span>
         <div className="grid grid-cols-10 gap-1.5">
           {SUPPORTED_ICONS.map((name) => (
             <button
               key={name}
               type="button"
+              aria-label={`Icon ${name}`}
+              aria-pressed={icon === name}
               onClick={() => setIcon(name)}
               className={`p-1.5 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
                 icon === name
@@ -114,7 +120,7 @@ function CategoryForm({
           <CategoryIcon iconName={icon} color={color} size={16} />
         </div>
         <div>
-          <p className="text-xs text-gray-400 mb-0.5">Preview</p>
+          <p className="text-xs text-gray-500 mb-0.5">Preview</p>
           <p className="text-sm font-semibold text-gray-800">{name || 'Category name'}</p>
         </div>
       </div>
@@ -131,7 +137,7 @@ function CategoryForm({
 
 export function SettingsPage() {
   const {
-    categories, transactions, currency,
+    categories, transactions, budgets, goals, currency,
     addCategory, updateCategory, deleteCategory,
     setCurrency,
   } = useStore();
@@ -145,12 +151,12 @@ export function SettingsPage() {
   const [hasAiKey, setHasAiKey] = useState(() => localStorage.getItem(AI_KEY) !== null);
 
   function handleExport() {
-    const data = JSON.stringify(transactions, null, 2);
+    const data = createBackup({ transactions, categories, budgets, goals, currency });
     const blob = new Blob([data], { type: 'application/json' });
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement('a');
     a.href     = url;
-    a.download = `finance-tracker-transactions-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `finance-tracker-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -174,10 +180,11 @@ export function SettingsPage() {
           </div>
           <h2 className="text-sm font-bold text-gray-900">Currency</h2>
         </div>
-        <p className="text-xs text-gray-400 mb-4 ml-10.5">
+        <p className="text-xs text-gray-500 mb-4 ml-10.5">
           Choose the currency symbol displayed throughout the app.
         </p>
         <select
+          aria-label="Currency"
           className={selectClass}
           value={currency}
           onChange={(e) => setCurrency(e.target.value)}
@@ -221,7 +228,7 @@ export function SettingsPage() {
                   {FIXED_IDS.has(cat.id) && <span className="ml-2 text-xs font-normal text-gray-500">fixed cost</span>}
                   {NOT_COUNTED_IDS.has(cat.id) && <span className="ml-2 text-xs font-normal text-gray-500">not counted as spending</span>}
                 </span>
-                <span className="text-xs text-gray-300 mr-2">
+                <span className="text-xs text-gray-500 mr-2">
                   {txCount}
                 </span>
 
@@ -256,12 +263,12 @@ export function SettingsPage() {
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
         <div className="flex items-center gap-2.5 mb-1">
           <div className="w-8 h-8 bg-emerald-50 rounded-xl flex items-center justify-center">
-            <Database size={15} className="text-emerald-600" />
+            <Database size={15} className="text-emerald-700" />
           </div>
           <h2 className="text-sm font-bold text-gray-900">Data</h2>
         </div>
-        <p className="text-xs text-gray-400 mb-5 ml-10.5">
-          Save a copy of your transactions, or import a statement file.
+        <p className="text-xs text-gray-500 mb-5 ml-10.5">
+          Export a backup of everything, or import a backup or statement file.
         </p>
         <div className="flex items-center gap-3">
           <Button variant="secondary" onClick={handleExport}>
@@ -317,7 +324,7 @@ export function SettingsPage() {
             </p>
           )}
           {txCountForCategory(deletingCat.id) === 0 && (
-            <p className="text-sm text-gray-400 mb-4">This cannot be undone.</p>
+            <p className="text-sm text-gray-500 mb-4">This cannot be undone.</p>
           )}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setDeletingCat(null)}>Cancel</Button>

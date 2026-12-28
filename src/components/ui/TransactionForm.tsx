@@ -261,7 +261,7 @@ export function TransactionForm({ initial, onDone }: Props) {
           {isRecurring && (
             <div className="mt-3">
               <label htmlFor="tx-end" className={labelClass}>
-                Until <span className="text-gray-400 font-normal">(optional)</span>
+                Until <span className="text-gray-500 font-normal">(optional)</span>
               </label>
               <input
                 id="tx-end"

@@ -144,6 +144,8 @@ Never commit `.env.production` to version control. Add it to `.gitignore`.
 
 **Option B — Self-host Supabase on the same VPS:** Follow the [official Supabase self-hosting guide](https://supabase.com/docs/guides/self-hosting/docker). This requires Docker and significantly more server resources (2+ GB RAM). Run Supabase on a separate subdomain (e.g. `db.yourdomain.com`) and point `VITE_SUPABASE_URL` there.
 
+**Password reset:** in Supabase go to **Authentication → URL Configuration**, set **Site URL** to your live address and add `https://yourdomain.com/reset-password` under **Redirect URLs**.
+
 ---
 
 ## Step 7 — Deploying Updates

@@ -38,7 +38,7 @@ export function TransactionRow({ tx, category, detail, onClick }: Props) {
           )}
         </span>
       </span>
-      <span className={`text-sm font-semibold tabular-nums shrink-0 ${!isCounted(tx) ? 'text-gray-500' : tx.type === 'income' ? 'text-emerald-600' : 'text-gray-900'}`}>
+      <span className={`text-sm font-semibold tabular-nums shrink-0 ${!isCounted(tx) ? 'text-gray-500' : tx.type === 'income' ? 'text-emerald-700' : 'text-gray-900'}`}>
         {tx.type === 'income' ? '+' : '-'}{format(tx.amount)}
       </span>
     </button>

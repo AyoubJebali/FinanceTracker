@@ -1,23 +1,26 @@
 import { useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 import { useStore } from '../../store/useStore';
-import { useMonth } from '../../store/useMonth';
+import { currentMonthKey, useMonth } from '../../store/useMonth';
+import { type BackupData, isBackup, parseBackup } from '../../lib/backup';
 import { MAX_IMPORT_BYTES, parseTransactionImport } from '../../lib/transactionImport';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 
 export function ImportButton() {
-  const { transactions, categories, importTransactions, recategorize } = useStore();
+  const { transactions, categories, importTransactions, recategorize, restoreBackup } = useStore();
   const setMonth = useMonth((s) => s.setMonth);
   const inputRef = useRef<HTMLInputElement>(null);
   const [result, setResult] = useState<{ title: string; text: string; changes?: { id: string; categoryId: string }[] } | null>(null);
+
+  const [backup, setBackup] = useState<BackupData | null>(null);
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     const fail = (text: string) => setResult({ title: 'Import failed', text });
-    if (file.size > MAX_IMPORT_BYTES) return fail('File is too large (max 2 MB).');
+    if (file.size > MAX_IMPORT_BYTES) return fail('File is too large (max 5 MB).');
 
     let raw: unknown;
     try {
@@ -26,6 +29,7 @@ export function ImportButton() {
       return fail("This file isn't valid JSON.");
     }
     try {
+      if (isBackup(raw)) return setBackup(parseBackup(raw));
       const incoming = parseTransactionImport(raw);
       // Rows that are already here but have another category in the file
       const current = new Map(transactions.map((t) => [t.id, t.categoryId]));
@@ -63,6 +67,29 @@ export function ImportButton() {
         className="hidden"
         onChange={(e) => void handleFile(e)}
       />
+      {backup && (
+        <Modal title="Restore this backup?" onClose={() => setBackup(null)}>
+          <p className="text-sm text-gray-600 mb-6">
+            It has <strong>{backup.transactions.length} transactions</strong>, {backup.categories.length} categories and{' '}
+            {backup.budgets.length} budget limits. It <strong>replaces everything</strong> you have now, including your{' '}
+            {transactions.length} current transactions. This cannot be undone.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setBackup(null)}>Cancel</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                restoreBackup(backup);
+                const latest = backup.transactions.map((t) => t.date.slice(0, 7)).filter((m) => m <= currentMonthKey()).sort().at(-1);
+                if (latest) setMonth(latest);
+                setBackup(null);
+              }}
+            >
+              Replace everything
+            </Button>
+          </div>
+        </Modal>
+      )}
       {result && (
         <Modal title={result.title} onClose={() => setResult(null)}>
           <p className="text-sm text-gray-600 mb-6">

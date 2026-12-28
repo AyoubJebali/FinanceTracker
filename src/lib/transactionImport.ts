@@ -1,14 +1,14 @@
 import type { Transaction } from '../types';
 
-/** Largest JSON backup file accepted by the Settings import. */
-export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+/** Largest JSON file accepted by the import. */
+export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 const MAX_IMPORT_ITEMS = 10_000;
 const MAX_TEXT = 500;
 const MAX_ID = 100;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function isRealDate(value: string): boolean {
+export function isRealDate(value: string): boolean {
   if (!DATE_RE.test(value)) return false;
   const [y, m, d] = value.split('-').map(Number);
   const date = new Date(Date.UTC(y, m - 1, d));

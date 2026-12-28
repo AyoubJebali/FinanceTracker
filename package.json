@@ -2,7 +2,7 @@
   "name": "finance-tracker",
   "private": true,
   "version": "1.0.0",
-  "description": "Personal finance tracker — budgets, goals, and spending trends. Stored locally, 100% private.",
+  "description": "Personal finance tracker — see overspending while you can still slow down.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,9 +10,11 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
     "@supabase/supabase-js": "^2.108.2",
     "date-fns": "^4.2.1",
     "lucide-react": "^1.16.0",
@@ -23,7 +25,9 @@
     "zustand": "^5.0.13"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.0",
     "@types/node": "^24.12.3",
     "@types/react": "^19.2.14",

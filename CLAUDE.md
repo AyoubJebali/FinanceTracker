@@ -11,6 +11,7 @@ npm run lint      # ESLint across all TS/TSX files
 npm run preview   # serve the dist/ build locally
 npm run test      # run Vitest test suite once
 npm run test:watch  # run Vitest in watch mode
+npm run test:e2e    # Playwright smoke and accessibility tests against a production build
 ```
 
 ## Architecture
@@ -26,7 +27,8 @@ Single-page React + TypeScript app. Data is persisted to `localStorage` in local
 - `/transactions` → Transaction list with search, filter, import and month reset
 - `/budgets` → Monthly limit per category
 - `/settings` → Currency, categories, JSON export/import
-- `/auth` → Login / sign-up page (outside the guard)
+- `/auth` → Login, sign-up and forgotten password (outside the guard)
+- `/reset-password` → Choose a new password, opened from the reset email (outside the guard)
 
 The viewed month is shared between pages through `src/store/useMonth.ts` (not persisted).
 
@@ -35,6 +37,8 @@ The viewed month is shared between pages through `src/store/useMonth.ts` (not pe
 **Supabase sync** (`src/lib/supabase.ts`, `src/lib/supabaseData.ts`) — all store mutations fire optimistic local updates then async Supabase writes. On first login, local data (or defaults) is seeded to Supabase; on subsequent logins, remote data replaces local state.
 
 **Spending rules** (`src/lib/spending.ts`) — Transfers and Savings are never counted as income or spending. Rent, Utilities, Bills and repeating transactions are fixed costs; everything else is flexible, and only flexible spending is compared between months. The baseline is last month, or the average of the last three once all three have data.
+
+**Backups** (`src/lib/backup.ts`) — Export saves everything. Import accepts a backup (replaces all data after confirmation) or a plain JSON list of transactions (adds to it). When signed in, a restore writes the backup first and removes leftovers last.
 
 **Goals** — the Goals page was removed, but goals stay in the store, `localStorage` and Supabase so existing data isn't lost.
 
