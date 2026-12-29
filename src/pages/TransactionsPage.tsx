@@ -3,9 +3,9 @@ import { format, parseISO } from 'date-fns';
 import { Plus, Search } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../store/useStore';
-import { currentMonthKey, useMonth } from '../store/useMonth';
+import { currentMonthKey, monthLabel, useMonth } from '../store/useMonth';
 import { useCurrency } from '../hooks/useCurrency';
-import { isCounted, NOT_COUNTED_IDS, sumAmounts } from '../lib/spending';
+import { isCounted, isRecurringPayment, NOT_COUNTED_IDS, sumAmounts } from '../lib/spending';
 import type { Transaction } from '../types';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
@@ -20,7 +20,7 @@ export function TransactionsPage() {
   const { format: fmt } = useCurrency();
   const month = useMonth((s) => s.month);
   const [searchParams, setSearchParams] = useSearchParams();
-  // 'all', 'income', 'none' (uncategorized) or a category id. Kept in the URL so Back works.
+  // 'all', 'income', 'recurring', 'none' (uncategorized) or a category id. Kept in the URL so Back works.
   const filter = searchParams.get('category') ?? 'all';
   const [query, setQuery] = useState(searchParams.get('q') ?? '');
   const [adding, setAdding] = useState(false);
@@ -35,8 +35,9 @@ export function TransactionsPage() {
         if (!tx.date.startsWith(`${month}-`)) return false;
         const category = categoryMap.get(tx.categoryId);
         if (filter === 'income' && tx.type !== 'income') return false;
+        if (filter === 'recurring' && !isRecurringPayment(tx)) return false;
         if (filter === 'none' && category) return false;
-        if (!['all', 'income', 'none'].includes(filter) && tx.categoryId !== filter) return false;
+        if (!['all', 'income', 'recurring', 'none'].includes(filter) && tx.categoryId !== filter) return false;
         return !q || `${tx.description ?? ''} ${category?.name ?? 'Uncategorized'}`.toLowerCase().includes(q);
       })
       .sort((a, b) => b.date.localeCompare(a.date));
@@ -91,6 +92,7 @@ export function TransactionsPage() {
         >
           <option value="all">Everything</option>
           <option value="income">Money in</option>
+          <option value="recurring">Recurring</option>
           <optgroup label="Categories">
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             <option value="none">Uncategorized</option>
@@ -100,8 +102,10 @@ export function TransactionsPage() {
 
       <div className="flex items-center justify-between min-h-9 mb-2 px-1">
         <p className="text-sm text-gray-500 tabular-nums">
-          {visible.length} transaction{visible.length === 1 ? '' : 's'}
-          {' · '}{fmt(total('income'))} in{' · '}{fmt(total('expense'))} out
+          {visible.length} {filter === 'recurring' ? 'recurring payment' : 'transaction'}{visible.length === 1 ? '' : 's'}
+          {filter === 'recurring'
+            ? <>{' · '}{fmt(total('expense'))} in {monthLabel(month).split(' ')[0]}</>
+            : <>{' · '}{fmt(total('income'))} in{' · '}{fmt(total('expense'))} out</>}
         </p>
         {month === currentMonthKey() && <ResetMonthButton />}
       </div>

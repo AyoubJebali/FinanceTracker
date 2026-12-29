@@ -174,7 +174,7 @@ export function DashboardPage() {
             <h2 className={`${heading} mb-3`}>Whole month</h2>
             <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-sm tabular-nums">
               <dt className="text-gray-600">Money in</dt><dd className="text-right font-medium text-emerald-700">{fmt(income)}</dd>
-              <dt className="text-gray-600">Fixed costs</dt><dd className="text-right font-medium text-gray-900">{fmt(fixed)}</dd>
+              <dt><Link to="/transactions?category=recurring" className="text-indigo-600 hover:text-indigo-800">Fixed costs</Link></dt><dd className="text-right font-medium text-gray-900">{fmt(fixed)}</dd>
               <dt className="text-gray-600">Flexible spending</dt><dd className="text-right font-medium text-gray-900">{fmt(spent - fixed)}</dd>
               <dt className="font-semibold text-gray-900 border-t border-gray-100 pt-2">{income >= spent ? 'Left over' : 'Overspent'}</dt>
               <dd className={`text-right font-semibold border-t border-gray-100 pt-2 ${income >= spent ? 'text-gray-900' : 'text-rose-700'}`}>{fmt(Math.abs(income - spent))}</dd>
